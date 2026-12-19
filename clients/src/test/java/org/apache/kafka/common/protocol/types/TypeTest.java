@@ -23,6 +23,7 @@ import org.apache.kafka.common.record.internal.SimpleRecord;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -91,4 +92,17 @@ public class TypeTest {
         assertEquals(records, Type.COMPACT_RECORDS.read(buffer));
     }
 
+
+    @Test
+    public void testStringSizeOfMatchesBytesWrittenForUnpairedSurrogates() {
+        for (String s : new String[] {"\uD800", "\uDC00", "a\uD800b", "\uD800\uD800\uDC00"}) {
+            for (Type type : new Type[] {Type.STRING, Type.COMPACT_STRING, Type.NULLABLE_STRING, Type.COMPACT_NULLABLE_STRING}) {
+                ByteBuffer buffer = ByteBuffer.allocate(64);
+                type.write(buffer, s);
+                assertEquals(type.sizeOf(s), buffer.position(), type + " sizeOf does not match the bytes written");
+                buffer.flip();
+                assertEquals(new String(s.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8), type.read(buffer));
+            }
+        }
+    }
 }

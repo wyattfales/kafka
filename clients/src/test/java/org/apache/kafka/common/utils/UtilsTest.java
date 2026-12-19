@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.stubbing.OngoingStubbing;
 
 import java.io.Closeable;
@@ -351,6 +352,22 @@ public class UtilsTest {
         assertArrayEquals(utf8Bytes, Utils.utf8(utf8String));
         assertEquals(utf8Bytes.length, Utils.utf8Length(utf8String));
         assertEquals(utf8String, Utils.utf8(utf8Bytes));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "\uD83D\uDE00",             // valid surrogate pair: 4 bytes
+        "\uD800",                    // lone high surrogate
+        "\uDC00",                    // lone low surrogate
+        "a\uD800b",                  // high surrogate followed by a non-surrogate
+        "\uD800\uD800\uDC00",      // unpaired high surrogate, then a valid pair
+        "\uDC00\uD800",             // low then high: both unpaired
+        "x\uD83D"                    // high surrogate at the end of the string
+    })
+    public void utf8LengthMatchesEncodedLengthForSurrogates(String s) {
+        // Unpaired surrogates are encoded as a single '?' replacement byte, so utf8Length must count them as one byte.
+        assertEquals(s.getBytes(StandardCharsets.UTF_8).length, Utils.utf8Length(s));
+        assertEquals(Utils.utf8(s).length, Utils.utf8Length(s));
     }
 
     @Test

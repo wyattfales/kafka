@@ -240,9 +240,11 @@ public final class Utils {
                 count++;
             } else if (ch <= 0x7FF) {
                 count += 2;
-            } else if (Character.isHighSurrogate(ch)) {
+            } else if (Character.isHighSurrogate(ch) && i + 1 < len && Character.isLowSurrogate(s.charAt(i + 1))) {
                 count += 4;
                 ++i;
+            } else if (Character.isSurrogate(ch)) {
+                count++;
             } else {
                 count += 3;
             }

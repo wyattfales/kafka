@@ -81,6 +81,32 @@ public class DefaultRecordTest {
     }
 
     @Test
+    public void testHeaderKeyWithUnpairedSurrogates() throws IOException {
+        // An unpaired surrogate is encoded as the replacement byte '?'. The record size must account for the
+        // bytes actually written, otherwise the record is unreadable.
+        Header[] headers = new Header[] {
+            new RecordHeader("\uD800", "v1".getBytes()),
+            new RecordHeader("a\uDC00b", null),
+            new RecordHeader("\uD800\uD83D\uDE00", "v3".getBytes())
+        };
+        ByteBufferOutputStream out = new SingleByteBufferOutputStream(1024);
+        int written = DefaultRecord.writeTo(new DataOutputStream(out), 0, 0L, null, null, headers);
+        ByteBuffer buffer = out.buffer();
+        buffer.flip();
+        assertEquals(written, buffer.remaining());
+        assertEquals(written, DefaultRecord.sizeInBytes(0, 0L, null, null, headers));
+
+        DefaultRecord logRecord = DefaultRecord.readFrom(buffer, 0L, 0L, 0, null);
+        assertEquals(0, buffer.remaining());
+        assertEquals(written, logRecord.sizeInBytes());
+        assertEquals("?", logRecord.headers()[0].key());
+        assertEquals("a?b", logRecord.headers()[1].key());
+        assertEquals("?\uD83D\uDE00", logRecord.headers()[2].key());
+        assertArrayEquals("v1".getBytes(), logRecord.headers()[0].value());
+        assertArrayEquals(null, logRecord.headers()[1].value());
+    }
+
+    @Test
     public void testBasicSerdeInvalidHeaderCountTooHigh() throws IOException {
         Header[] headers = new Header[] {
             new RecordHeader("foo", "value".getBytes()),
